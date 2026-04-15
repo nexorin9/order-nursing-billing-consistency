@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>医嘱-护理-计费一致性检测报告</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      background: #f5f7fa;
+      color: #333;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    /* 报告头部 */
+    .report-header {
+      background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+      color: white;
+      padding: 30px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 12px rgba(24, 144, 255, 0.3);
+    }
+    .report-header h1 {
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+    .report-header .subtitle {
+      opacity: 0.9;
+      font-size: 14px;
+    }
+    /* 统计卡片 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    }
+    .stat-card.high { border-left: 4px solid #ff4d4f; }
+    .stat-card.medium { border-left: 4px solid #faad14; }
+    .stat-card.low { border-left: 4px solid #52c41a; }
+    .stat-card.total { border-left: 4px solid #1890ff; }
+    .stat-card .label {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 8px;
+    }
+    .stat-card .value {
+      font-size: 32px;
+      font-weight: 600;
+    }
+    .stat-card.high .value { color: #ff4d4f; }
+    .stat-card.medium .value { color: #faad14; }
+    .stat-card.low .value { color: #52c41a; }
+    .stat-card.total .value { color: #1890ff; }
+    /* 图表区域 */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    .chart-card {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    .chart-card h3 {
+      font-size: 16px;
+      color: #333;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .chart-container {
+      height: 300px;
+    }
+    /* 明细表格 */
+    .detail-section {
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+    .detail-header {
+      padding: 16px 20px;
+      background: #fafafa;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .detail-header h3 {
+      font-size: 16px;
+      color: #333;
+    }
+    .filter-controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .filter-controls select, .filter-controls input {
+      padding: 6px 12px;
+      border: 1px solid #d9d9d9;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .filter-controls select:focus, .filter-controls input:focus {
+      outline: none;
+      border-color: #1890ff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th {
+      background: #fafafa;
+      padding: 12px 16px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 14px;
+      color: #333;
+      border-bottom: 1px solid #f0f0f0;
+      position: sticky;
+      top: 0;
+    }
+    td {
+      padding: 12px 16px;
+      font-size: 14px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    tr:hover {
+      background: #f5f5f5;
+    }
+    tr.expanded {
+      background: #e6f7ff;
+    }
+    .severity-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .severity-badge.high {
+      background: #fff1f0;
+      color: #ff4d4f;
+    }
+    .severity-badge.medium {
+      background: #fffbe6;
+      color: #faad14;
+    }
+    .severity-badge.low {
+      background: #f6ffed;
+      color: #52c41a;
+    }
+    .type-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      background: #e6f7ff;
+      color: #1890ff;
+    }
+    .expand-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      color: #1890ff;
+      padding: 4px 8px;
+      transition: color 0.2s;
+    }
+    .expand-btn:hover {
+      color: #096dd9;
+    }
+    .detail-row {
+      display: none;
+    }
+    .detail-row.visible {
+      display: table-row;
+    }
+    .detail-content {
+      padding: 16px;
+      background: #f9f9f9;
+    }
+    .detail-content pre {
+      background: #262626;
+      color: #fff;
+      padding: 12px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    /* 页脚 */
+    .report-footer {
+      text-align: center;
+      padding: 20px;
+      color: #999;
+      font-size: 12px;
+    }
+    /* 分页 */
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      padding: 16px;
+      background: #fafafa;
+      border-top: 1px solid #f0f0f0;
+    }
+    .pagination button {
+      padding: 6px 12px;
+      border: 1px solid #d9d9d9;
+      background: white;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .pagination button:hover:not(:disabled) {
+      color: #1890ff;
+      border-color: #1890ff;
+    }
+    .pagination button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .pagination .page-info {
+      font-size: 14px;
+      color: #666;
+    }
+    /* 无数据提示 */
+    .no-data {
+      text-align: center;
+      padding: 60px 20px;
+      color: #999;
+    }
+    .no-data .icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 768px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      table {
+        font-size: 12px;
+      }
+      th, td {
+        padding: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 报告头部 -->
+    <div class="report-header">
+      <h1>医嘱-护理-计费一致性检测报告</h1>
+      <div class="subtitle">
+        <span id="reportTime">生成时间：--</span> |
+        <span id="dataSource">数据来源：--</span>
+      </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card total">
+        <div class="label">矛盾总数</div>
+        <div class="value" id="totalCount">--</div>
+      </div>
+      <div class="stat-card high">
+        <div class="label">高危矛盾</div>
+        <div class="value" id="highCount">--</div>
+      </div>
+      <div class="stat-card medium">
+        <div class="label">中危矛盾</div>
+        <div class="value" id="mediumCount">--</div>
+      </div>
+      <div class="stat-card low">
+        <div class="label">低危矛盾</div>
+        <div class="value" id="lowCount">--</div>
+      </div>
+    </div>
+
+    <!-- 图表区域 -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>矛盾类型分布</h3>
+        <div class="chart-container" id="typeDistributionChart"></div>
+      </div>
+      <div class="chart-card">
+        <h3>严重程度分布（环形图）</h3>
+        <div class="chart-container" id="severityDonutChart"></div>
+      </div>
+      <div class="chart-card">
+        <h3>涉及系统分布</h3>
+        <div class="chart-container" id="systemDistributionChart"></div>
+      </div>
+      <div class="chart-card">
+        <h3>矛盾金额分布（高危矛盾）</h3>
+        <div class="chart-container" id="moneyDistributionChart"></div>
+      </div>
+      <div class="chart-card">
+        <h3>科室矛盾分布</h3>
+        <div class="chart-container" id="deptDistributionChart"></div>
+      </div>
+      <div class="chart-card">
+        <h3>矛盾趋势</h3>
+        <div class="chart-container" id="trendLineChart"></div>
+      </div>
+    </div>
+
+    <!-- 矛盾明细表 -->
+    <div class="detail-section">
+      <div class="detail-header">
+        <h3>矛盾明细记录</h3>
+        <div class="filter-controls">
+          <select id="severityFilter" onchange="filterTable()">
+            <option value="all">全部严重程度</option>
+            <option value="high">高危</option>
+            <option value="medium">中危</option>
+            <option value="low">低危</option>
+          </select>
+          <select id="typeFilter" onchange="filterTable()">
+            <option value="all">全部类型</option>
+            <option value="dosage_mismatch">剂量不一致</option>
+            <option value="time_before_order">执行时间在医嘱之前</option>
+            <option value="time_before_execution">计费时间在执行之前</option>
+            <option value="order_cancelled_executed">医嘱撤销后仍有执行</option>
+            <option value="billing_over_quantity">计费数量超量</option>
+            <option value="billing_without_order">无对应医嘱计费</option>
+            <option value="missing_execution_record">缺少执行记录</option>
+          </select>
+          <input type="text" id="searchInput" placeholder="搜索患者ID/就诊ID/医嘱ID..." oninput="filterTable()">
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 50px;">详情</th>
+            <th>严重程度</th>
+            <th>矛盾类型</th>
+            <th>患者ID</th>
+            <th>就诊ID</th>
+            <th>医嘱ID</th>
+            <th>涉及系统</th>
+            <th>矛盾描述</th>
+            <th>建议处理</th>
+          </tr>
+        </thead>
+        <tbody id="detailTableBody">
+          <!-- 动态填充 -->
+        </tbody>
+      </table>
+      <div class="pagination" id="pagination">
+        <button id="prevPage" onclick="prevPage()" disabled>上一页</button>
+        <span class="page-info" id="pageInfo">第 1 页，共 1 页</span>
+        <button id="nextPage" onclick="nextPage()" disabled>下一页</button>
+      </div>
+    </div>
+
+    <!-- 页脚 -->
+    <div class="report-footer">
+      医嘱-护理-计费多版本一致性验证引擎 | 生成时间：<span id="generateTime">--</span>
+    </div>
+  </div>
+
+  <script id="reportData">
+    // 数据将由 HtmlReportBuilder 注入
+    const REPORT_DATA = @DATA_INJECTION_POINT@;
+  </script>
+  <script>
+    // ========== 全局变量 ==========
+    let currentPage = 1;
+    const pageSize = 20;
+    let filteredData = [];
+    let expandedRows = new Set();
+
+    // ========== 类型映射 ==========
+    const typeLabels = {
+      'dosage_mismatch': '剂量不一致',
+      'time_before_order': '执行时间在医嘱之前',
+      'time_before_execution': '计费时间在执行之前',
+      'order_cancelled_executed': '医嘱撤销后仍有执行',
+      'billing_over_quantity': '计费数量超量',
+      'billing_without_order': '无对应医嘱计费',
+      'missing_execution_record': '缺少执行记录',
+      'unknown': '未知类型'
+    };
+
+    const severityLabels = {
+      'high': '高危',
+      'medium': '中危',
+      'low': '低危'
+    };
+
+    const systemLabels = {
+      'order': '医嘱系统',
+      'nursing': '护理系统',
+      'billing': '计费系统',
+      'order+nursing': '医嘱+护理',
+      'order+billing': '医嘱+计费',
+      'nursing+billing': '护理+计费',
+      'all': '全部系统'
+    };
+
+    // ========== 初始化 ==========
+    function init() {
+      if (!REPORT_DATA || !REPORT_DATA.results || REPORT_DATA.results.length === 0) {
+        showNoData();
+        return;
+      }
+
+      // 更新报告头信息
+      document.getElementById('reportTime').textContent = '生成时间：' + (REPORT_DATA.generateTime || new Date().toLocaleString('zh-CN'));
+      document.getElementById('dataSource').textContent = '数据来源：' + (REPORT_DATA.dataSource || '医嘱/护理/计费三联数据');
+      document.getElementById('generateTime').textContent = REPORT_DATA.generateTime || new Date().toLocaleString('zh-CN');
+
+      // 填充统计卡片
+      document.getElementById('totalCount').textContent = REPORT_DATA.summary.total;
+      document.getElementById('highCount').textContent = REPORT_DATA.summary.high;
+      document.getElementById('mediumCount').textContent = REPORT_DATA.summary.medium;
+      document.getElementById('lowCount').textContent = REPORT_DATA.summary.low;
+
+      // 初始化筛选数据
+      filteredData = [...REPORT_DATA.results];
+
+      // 渲染图表
+      renderCharts();
+
+      // 渲染表格
+      renderTable();
+
+      // 初始化分页
+      updatePagination();
+    }
+
+    function showNoData() {
+      document.querySelector('.stats-grid').innerHTML = '<div class="no-data" style="grid-column: 1/-1;"><div class="icon">📋</div><div>暂无矛盾数据</div></div>';
+      document.querySelector('.charts-grid').innerHTML = '<div class="no-data" style="grid-column: 1/-1;"><div class="icon">📊</div><div>无图表数据</div></div>';
+      document.getElementById('detailTableBody').innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:#999;">未检测到一致性矛盾</td></tr>';
+    }
+
+    // ========== 图表渲染 ==========
+    function renderCharts() {
+      renderTypeDistributionChart();
+      renderSeverityDonutChart();
+      renderSystemDistributionChart();
+      renderMoneyDistributionChart();
+      renderDeptDistributionChart();
+      renderTrendLineChart();
+    }
+
+    function renderSeverityDonutChart() {
+      const chart = echarts.init(document.getElementById('severityDonutChart'));
+      const { high = 0, medium = 0, low = 0 } = REPORT_DATA.summary;
+
+      const option = {
+        tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+        legend: { orient: 'vertical', left: 'left', top: 'center', textStyle: { fontSize: 12 } },
+        series: [{
+          type: 'pie',
+          radius: ['45%', '75%'],
+          center: ['55%', '50%'],
+          avoidLabelOverlap: false,
+          itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 2 },
+          label: { show: true, formatter: '{b}: {c}' },
+          data: [
+            { value: high, name: '高危', itemStyle: { color: '#ff4d4f' } },
+            { value: medium, name: '中危', itemStyle: { color: '#faad14' } },
+            { value: low, name: '低危', itemStyle: { color: '#52c41a' } }
+          ]
+        }]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', () => chart.resize());
+    }
+
+    function renderDeptDistributionChart() {
+      const chart = echarts.init(document.getElementById('deptDistributionChart'));
+      const byDept = {};
+      REPORT_DATA.results.forEach(r => {
+        // 尝试从 visitId 提取科室信息
+        const visitId = r.visitId || '';
+        const match = visitId.match(/-([A-Z]+\d+)-/i) || visitId.match(/(DEPT|科室)[_-]?(\w+)/i);
+        let dept = match ? (match[2] || match[1]) : (visitId.split('-')[1] || '未知科室');
+        if (!dept) dept = '未知科室';
+        byDept[dept] = (byDept[dept] || 0) + 1;
+      });
+
+      const deptColors = ['#1890ff', '#52c41a', '#faad14', '#ff4d4f', '#722ed1', '#13c2c2', '#eb2f96', '#fa8c16'];
+      const data = Object.entries(byDept)
+        .filter(([, v]) => v > 0)
+        .map(([name, value], i) => ({ name, value, itemStyle: { color: deptColors[i % deptColors.length] } }))
+        .sort((a, b) => b.value - a.value);
+
+      const option = {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: '{b}: {c} 条矛盾' },
+        xAxis: { type: 'category', data: data.map(d => d.name), axisLabel: { rotate: 30, fontSize: 11 } },
+        yAxis: { type: 'value', name: '矛盾数量' },
+        series: [{
+          type: 'bar',
+          data: data,
+          barWidth: '50%',
+          label: { show: true, position: 'top' }
+        }]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', () => chart.resize());
+    }
+
+    function renderTrendLineChart() {
+      const chart = echarts.init(document.getElementById('trendLineChart'));
+      const dateMap = {};
+      REPORT_DATA.results.forEach(r => {
+        if (r.timestamp) {
+          const date = r.timestamp.substring(0, 10);
+          dateMap[date] = (dateMap[date] || 0) + 1;
+        }
+      });
+
+      const data = Object.entries(dateMap)
+        .map(([date, count]) => ({ date, count }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      const option = {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'line' }, formatter: '{b}: {c} 条矛盾' },
+        xAxis: { type: 'category', data: data.map(d => d.date), axisLabel: { rotate: 30, fontSize: 11 } },
+        yAxis: { type: 'value', name: '矛盾数量' },
+        series: [{
+          type: 'line',
+          data: data.map(d => d.count),
+          smooth: true,
+          areaStyle: { opacity: 0.3 },
+          lineStyle: { width: 2 },
+          itemStyle: { color: '#1890ff' },
+          label: { show: true, position: 'top' }
+        }]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', () => chart.resize());
+    }
+
+    function renderTypeDistributionChart() {
+      const chart = echarts.init(document.getElementById('typeDistributionChart'));
+      const byType = REPORT_DATA.summary.byType || {};
+      const data = Object.entries(byType)
+        .filter(([_, value]) => value > 0)
+        .map(([key, value]) => ({
+          name: typeLabels[key] || key,
+          value: value
+        }));
+
+      const option = {
+        tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+        legend: { orient: 'vertical', left: 'left', top: 'center', textStyle: { fontSize: 12 } },
+        series: [{
+          type: 'pie',
+          radius: ['40%', '70%'],
+          avoidLabelOverlap: false,
+          itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
+          label: { show: true, formatter: '{b}: {c}' },
+          data: data.length > 0 ? data : [{ name: '无数据', value: 0 }]
+        }]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', () => chart.resize());
+    }
+
+    function renderSystemDistributionChart() {
+      const chart = echarts.init(document.getElementById('systemDistributionChart'));
+      const bySystem = REPORT_DATA.summary.bySystem || {};
+      const data = Object.entries(bySystem)
+        .filter(([_, value]) => value > 0)
+        .map(([key, value]) => ({
+          name: systemLabels[key] || key,
+          value: value
+        }));
+
+      const option = {
+        tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+        legend: { orient: 'vertical', right: 'right', top: 'center', textStyle: { fontSize: 12 } },
+        series: [{
+          type: 'pie',
+          radius: ['40%', '70%'],
+          center: ['40%', '50%'],
+          data: data.length > 0 ? data : [{ name: '无数据', value: 0 }]
+        }]
+      };
+      chart.setOption(option);
+      window.addEventListener('resize', () => chart.resize());
+    }
+
+    function renderMoneyDistributionChart() {
+      const chart = echarts.init(document.getElementById('moneyDistributionChart'));
+      const highResults = (REPORT_DATA.results || []).filter(r => r.severity === 'high' && r.extra?.moneyDiff);
+      const data = highResults.map((r, i) => ({
+        name: `患者${r.patientId}-${r.visitId}`,
+        value: Math.abs(r.extra.moneyDiff)
+      }));
+
+      const option = {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: '{b}: ¥{c}' },
+        xAxis: { type: 'category', data: data.map(d => d.name), axisLabel: { rotate: 30, fontSize: 10 } },
+        yAxis: { type: 'value', name: '金额(元)' },
+        series: [{
+          type: 'bar',
+          data: data.map(d => d.value),
+          itemStyle: { color: '#ff4d4f' },
+          label: { show: true, position: 'top', formatter: '¥{c}' }
+        }]
+      };
+      chart.setOption(option);
+      if (data.length === 0) {
+        chart.setOption({
+          title: { text: '无高危金额数据', left: 'center', top: 'center', textStyle: { color: '#999', fontSize: 14 } }
+        });
+      }
+      window.addEventListener('resize', () => chart.resize());
+    }
+
+    // ========== 表格渲染 ==========
+    function renderTable() {
+      const tbody = document.getElementById('detailTableBody');
+      const start = (currentPage - 1) * pageSize;
+      const end = start + pageSize;
+      const pageData = filteredData.slice(start, end);
+
+      tbody.innerHTML = pageData.map((item, idx) => {
+        const globalIdx = start + idx;
+        const isExpanded = expandedRows.has(globalIdx);
+        const rawDataStr = item.rawData ? JSON.stringify(item.rawData, null, 2) : '无原始数据';
+
+        return `
+          <tr class="${isExpanded ? 'expanded' : ''}">
+            <td><button class="expand-btn" onclick="toggleDetail(${globalIdx})">${isExpanded ? '−' : '+'}</button></td>
+            <td><span class="severity-badge ${item.severity}">${severityLabels[item.severity] || item.severity}</span></td>
+            <td><span class="type-badge">${typeLabels[item.type] || item.type}</span></td>
+            <td>${escapeHtml(item.patientId || '-')}</td>
+            <td>${escapeHtml(item.visitId || '-')}</td>
+            <td>${escapeHtml(item.orderId || '-')}</td>
+            <td>${(item.involvedSystems || []).map(s => systemLabels[s] || s).join(', ')}</td>
+            <td>${escapeHtml(item.description || '-')}</td>
+            <td>${escapeHtml(item.suggestedAction || '-')}</td>
+          </tr>
+          <tr class="detail-row ${isExpanded ? 'visible' : ''}" id="detail-${globalIdx}">
+            <td colspan="9">
+              <div class="detail-content">
+                <p><strong>矛盾ID：</strong>${escapeHtml(item.id || '-')}</p>
+                <p><strong>发现时间：</strong>${escapeHtml(item.timestamp || '-')}</p>
+                ${item.extra?.dosageDiffPercent !== undefined ? `<p><strong>剂量差异：</strong>${item.extra.dosageDiffPercent > 0 ? '+' : ''}${item.extra.dosageDiffPercent.toFixed(2)}%</p>` : ''}
+                ${item.extra?.moneyDiff !== undefined ? `<p><strong>涉及金额：</strong>¥${item.extra.moneyDiff.toFixed(2)}</p>` : ''}
+                ${item.extra?.timeDiffMinutes !== undefined ? `<p><strong>时间差：</strong>${item.extra.timeDiffMinutes} 分钟</p>` : ''}
+                <p><strong>原始数据：</strong></p>
+                <pre>${escapeHtml(rawDataStr)}</pre>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '-';
+      const div = document.createElement('div');
+      div.textContent = String(str);
+      return div.innerHTML;
+    }
+
+    function toggleDetail(idx) {
+      if (expandedRows.has(idx)) {
+        expandedRows.delete(idx);
+      } else {
+        expandedRows.add(idx);
+      }
+      renderTable();
+    }
+
+    // ========== 筛选 ==========
+    function filterTable() {
+      const severityFilter = document.getElementById('severityFilter').value;
+      const typeFilter = document.getElementById('typeFilter').value;
+      const searchText = document.getElementById('searchInput').value.toLowerCase();
+
+      filteredData = REPORT_DATA.results.filter(item => {
+        if (severityFilter !== 'all' && item.severity !== severityFilter) return false;
+        if (typeFilter !== 'all' && item.type !== typeFilter) return false;
+        if (searchText) {
+          const searchStr = `${item.patientId || ''}${item.visitId || ''}${item.orderId || ''}`.toLowerCase();
+          if (!searchStr.includes(searchText)) return false;
+        }
+        return true;
+      });
+
+      currentPage = 1;
+      renderTable();
+      updatePagination();
+    }
+
+    // ========== 分页 ==========
+    function updatePagination() {
+      const totalPages = Math.ceil(filteredData.length / pageSize) || 1;
+      document.getElementById('pageInfo').textContent = `第 ${currentPage} 页，共 ${totalPages} 页，共 ${filteredData.length} 条`;
+      document.getElementById('prevPage').disabled = currentPage <= 1;
+      document.getElementById('nextPage').disabled = currentPage >= totalPages;
+    }
+
+    function prevPage() {
+      if (currentPage > 1) {
+        currentPage--;
+        renderTable();
+        updatePagination();
+      }
+    }
+
+    function nextPage() {
+      const totalPages = Math.ceil(filteredData.length / pageSize) || 1;
+      if (currentPage < totalPages) {
+        currentPage++;
+        renderTable();
+        updatePagination();
+      }
+    }
+
+    // ========== 启动 ==========
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

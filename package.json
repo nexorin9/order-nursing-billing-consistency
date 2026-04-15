@@ -1,0 +1,43 @@
+{
+  "name": "order-nursing-billing-consistency",
+  "version": "1.0.0",
+  "description": "医嘱-护理-计费多版本一致性验证引擎：以患者ID+就诊ID为锚点，对齐住院医嘱系统、护理系统、计费系统的记录，自动检测矛盾",
+  "main": "dist/index.js",
+  "bin": {
+    "consistency-check": "dist/cli.js"
+  },
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "build": "tsc && npm run copy-templates",
+    "copy-templates": "node -e \"const fs=require('fs');const path=require('path');const src='src/reports/templates';const dest='dist/reports/templates';if(fs.existsSync(src)){fs.mkdirSync(dest,{recursive:true});fs.readdirSync(src).forEach(f=>fs.copyFileSync(path.join(src,f),path.join(dest,f)));console.log('Templates copied to dist');}\"",
+    "test": "jest",
+    "generate-data": "tsx data/generateMockData.ts"
+  },
+  "keywords": [
+    "healthcare",
+    "hospital",
+    "consistency-check",
+    "medical-records",
+    "order-management"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "cli-progress": "^3.12.0",
+    "commander": "^11.1.0",
+    "echarts": "^5.4.3",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/cli-progress": "^3.11.0",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^20.11.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.4.9",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
